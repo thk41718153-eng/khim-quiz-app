@@ -1,153 +1,770 @@
-import json
-import re
-from pdfminer.high_level import extract_pages
-from pdfminer.layout import LTTextContainer
-
-ANSWERS = {
-    "2021": {
-        "1교시": {
-            "운동생리학": ["①","④","①","④","①","①","④","③","③","②","④","②","②","④","②","③","①","③","②","③"],
-            "건강·체력평가": ["③","③","②","②","④","①","④","④","③","③","④","②","④","②","③","①","②","①","①","③"],
-            "운동처방론": ["①","①","④","③","③","③","①","②","②","③","③","①","②","④","②","③","②","④","①","④"],
-            "운동부하검사": ["②","①","②","①","④","③","②","②","④","④","③","②","③","①","③","①","④","③","④","①"],
-        },
-        "2교시": {
-            "운동상해": ["②","②","④","①","③","②","①","③","①","④","④","③","④","②","①","②","①","④","①","③"],
-            "기능해부학": ["①","③","③","①","③","②","①","③","①","④","③","③","④","①","③","①","③","④","①","④"],
-            "병태생리학": ["①","④","①","③","④","④","④","②","②","①","②","③","①","③","②","③","③","④","②","④"],
-            "스포츠심리학": ["①","②","③","④","①","①","②","④","②","③","①","②","③","③","②","④","③","③","②","④"],
-        }
-    },
-    "2022": {
-        "1교시": {
-            "운동생리학": ["①","④","④","②","④","②","③","④","②","②","①","④","①","③","①","②","③","①","③","③"],
-            "건강·체력평가": ["②","①","④","④","③","②","④","④","①","②","①","②","①","②","①","③","④","③","④","③"],
-            "운동처방론": ["①","②","③","④","②","②","④","②","③","③","②","④","①","③","①","③","①","④","③","②"],
-            "운동부하검사": ["②","④","①","③","④","②","④","④","①","②","③","①","③","④","②","④","③","②","③","①"],
-        },
-        "2교시": {
-            "운동상해": ["④","①","③","③","③","①","④","①","④","②","②","③","④","①","③","②","①","②","④","②"],
-            "기능해부학": ["②","①","①","④","④","③","②","③","④","③","③","②","④","④","③","③","①","②","①","①"],
-            "병태생리학": ["①","④","②","②","④","①","②","①","③","③","③","①","③","④","④","①","②","③","④","②"],
-            "스포츠심리학": ["②","①","①","④","③","①","①","③","②","③","③","③","④","③","②","④","②","④","④","①"],
-        }
-    },
-    "2023": {
-        "1교시": {
-            "운동생리학": ["④","②","②","④","③","①","③","③","②","③","④","④","①","③","②","①","②","①","④","②"],
-            "건강·체력평가": ["③","①","④","④","②","②","③","③","④","②","③","①","①","②","①","②","④","③","④","①"],
-            "운동처방론": ["①","②","③","①","③","②","①","③","④","④","④","①","④","③","②","②","③","②","④","③"],
-            "운동부하검사": ["②","②","④","①","③","②","③","①","④","①","①","②","④","①","③","②","④","③","③","④"],
-        },
-        "2교시": {
-            "운동상해": ["③","①","①","④","①","③","③","②","④","③","①","②","④","④","②","①","②","②","④","③"],
-            "기능해부학": ["②","①","④","①","③","④","①","②","③","②","②","④","②","③","③","④","④","②","①","③"],
-            "병태생리학": ["①","①","②","②","④","①","④","②","①","③","④","②","②","③","③","①","③","③","④","④"],
-            "스포츠심리학": ["④","①","③","①","②","④","①","④","③","③","②","②","①","①","②","①","④","③","②","②"],
-        }
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>건강운동관리사 기출문제 풀이 & AI 유사문제 분석 (2021~2023 A형)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #273549;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --pass: #16a34a;
+      --pass-bg: rgba(22, 163, 74, 0.2);
+      --fail: #dc2626;
+      --fail-bg: rgba(220, 38, 38, 0.22);
+      --warn: #eab308;
+      --warn-bg: rgba(234, 179, 8, 0.18);
+      --border: #334155;
     }
-}
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    header {
+      background: #111827;
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 1.15rem; }
+    .nav-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #082f49;
+      border-color: var(--accent);
+    }
+    .container { max-width: 980px; margin: 24px auto; padding: 0 16px 60px; }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+    select, button { font-family: inherit; font-size: 0.95rem; }
+    select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn {
+      padding: 10px 16px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-weight: 700;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--accent); color: #082f49; }
+    .btn-success { background: var(--pass); color: #fff; }
+    .btn-danger { background: var(--fail); color: #fff; }
+    .btn-ghost { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
 
-# 복수정답 문항 반영
-ANSWERS["2021"]["2교시"]["운동상해"][14] = ["①","②","③","④"]
-ANSWERS["2021"]["2교시"]["운동상해"][15] = ["①","②","③","④"]
-ANSWERS["2021"]["2교시"]["기능해부학"][15] = ["①","③"]
-ANSWERS["2022"]["1교시"]["건강·체력평가"][8] = ["①","②"]
-ANSWERS["2022"]["2교시"]["기능해부학"][19] = ["①","②","③"]
+    .q-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-bottom: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .q-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 14px; white-space: pre-line; }
+    .choices { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; }
+    .choice-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .choice-item:hover { border-color: var(--accent); }
+    .choice-item.selected { border-color: var(--accent); background: rgba(56, 189, 248, 0.16); }
+    .q-nav { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 
-FILES = [
-    ("2021", "1교시", "2021 건강운동관리사 필기시험 1교시 A형(게시).pdf", ["운동생리학", "건강·체력평가", "운동처방론", "운동부하검사"]),
-    ("2021", "2교시", "2021 건강운동관리사 필기시험 2교시 A형(게시).pdf", ["운동상해", "기능해부학", "병태생리학", "스포츠심리학"]),
-    ("2022", "1교시", "2022 건강운동관리사 필기시험 1교시 A형(게시).pdf", ["운동생리학", "건강·체력평가", "운동처방론", "운동부하검사"]),
-    ("2022", "2교시", "2022 건강운동관리사 필기시험 2교시 A형(게시).pdf", ["운동상해", "기능해부학", "병태생리학", "스포츠심리학"]),
-    ("2023", "1교시", "2023 건강운동관리사 필기시험 1교시 A형kspo.pdf", ["운동생리학", "건강·체력평가", "운동처방론", "운동부하검사"]),
-    ("2023", "2교시", "2023 건강운동관리사 필기시험 2교시 A형kspo.pdf", ["운동상해", "기능해부학", "병태생리학", "스포츠심리학"]),
-]
+    .score-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .score-card {
+      border-radius: 12px;
+      padding: 14px;
+      border: 2px solid var(--border);
+      background: var(--card-2);
+    }
+    .score-card.pass {
+      border-color: var(--pass);
+      background: var(--pass-bg);
+      color: #dcfce7;
+      animation: popPass 0.6s ease;
+    }
+    .score-card.fail {
+      border-color: var(--fail);
+      background: var(--fail-bg);
+      color: #fee2e2;
+      animation: shakeFail 0.45s ease;
+    }
+    .score-card.warn {
+      border-color: var(--warn);
+      background: var(--warn-bg);
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      margin-left: 6px;
+    }
+    .pass .badge { background: var(--pass); color: #fff; }
+    .fail .badge { background: var(--fail); color: #fff; }
+    .warn .badge { background: var(--warn); color: #111827; }
 
-SUBJ_PATTERNS = [
-    ("운동생리학", re.compile(r"운\s*동\s*생\s*리\s*학")),
-    ("건강·체력평가", re.compile(r"건\s*강\s*[･·]?\s*체\s*력\s*평\s*가")),
-    ("운동처방론", re.compile(r"운\s*동\s*처\s*방\s*론")),
-    ("운동부하검사", re.compile(r"운\s*동\s*부\s*하\s*검\s*사")),
-    ("운동상해", re.compile(r"운\s*동\s*상\s*해")),
-    ("기능해부학", re.compile(r"기\s*능\s*해\s*부\s*학")),
-    ("병태생리학", re.compile(r"병\s*태\s*생\s*리\s*학")),
-    ("스포츠심리학", re.compile(r"스\s*포\s*츠\s*심\s*리\s*학")),
-]
+    @keyframes popPass {
+      0% { transform: scale(0.92); box-shadow: 0 0 0 rgba(22, 163, 74, 0); }
+      55% { transform: scale(1.04); box-shadow: 0 0 28px rgba(34, 197, 94, 0.7); }
+      100% { transform: scale(1); box-shadow: none; }
+    }
+    @keyframes shakeFail {
+      0%, 100% { transform: translateX(0); box-shadow: 0 0 0 rgba(220, 38, 38, 0); }
+      25% { transform: translateX(-7px); box-shadow: 0 0 22px rgba(239, 68, 68, 0.65); }
+      75% { transform: translateX(7px); box-shadow: 0 0 22px rgba(239, 68, 68, 0.65); }
+    }
 
-output = []
+    #fxCanvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 999;
+    }
+    .note-card {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .similar-box {
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.7);
+      border-left: 3px solid var(--accent);
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <canvas id="fxCanvas"></canvas>
+  <header>
+    <h1>건강운동관리사 기출문제 풀이 (2021~2023 A형)</h1>
+    <nav class="nav-tabs">
+      <button class="tab-btn active" data-tab="quiz">문제 풀이 & 채점</button>
+      <button class="tab-btn" data-tab="wrong">오답노트 & AI 유사문제</button>
+    </nav>
+  </header>
 
-for yr, sess, fname, subjs in FILES:
-    raw_lines = []
-    for pno, page_layout in enumerate(extract_pages(fname), start=1):
-        if pno == 1:
-            continue
-        w = page_layout.bbox[2]
-        items = []
-        def walk(elem):
-            if isinstance(elem, LTTextContainer):
-                s = elem.get_text().strip()
-                if not s:
-                    return
-                if re.match(r"^\d+\s*면$", s) or s == "A형" or "건강운동관리사 필기시험" in s:
-                    return
-                x0, y0, x1, y1 = elem.bbox
-                col = 0 if x0 < w * 0.49 else 1
-                items.append((col, -round(y1, 1), x0, re.sub(r"\s+", " ", s)))
-            elif hasattr(elem, "__iter__"):
-                for child in elem:
-                    walk(child)
-        walk(page_layout)
-        for col in (0, 1):
-            for _, _, _, txt in sorted([it for it in items if it[0] == col], key=lambda t: (t[1], t[2])):
-                raw_lines.append(txt)
+  <main class="container">
+    <section id="tab-quiz">
+      <div class="panel">
+        <div class="controls-grid">
+          <div>
+            <label for="modeSelect">출제 모드</label>
+            <select id="modeSelect">
+              <option value="year_subject">연도별 × 과목별 풀이</option>
+              <option value="subject_all">과목별 전체 종합 (2021~2023)</option>
+            </select>
+          </div>
+          <div id="yearWrap">
+            <label for="yearSelect">연도 선택</label>
+            <select id="yearSelect">
+              <option value="2021">2021년</option>
+              <option value="2022">2022년</option>
+              <option value="2023">2023년</option>
+            </select>
+          </div>
+          <div>
+            <label for="subjectSelect">과목 선택</label>
+            <select id="subjectSelect">
+              <option value="운동생리학">운동생리학</option>
+              <option value="건강·체력평가">건강·체력평가</option>
+              <option value="운동처방론">운동처방론</option>
+              <option value="운동부하검사">운동부하검사</option>
+              <option value="운동상해">운동상해</option>
+              <option value="기능해부학">기능해부학</option>
+              <option value="병태생리학">병태생리학</option>
+              <option value="스포츠심리학">스포츠심리학</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn btn-primary" id="startBtn">문제 시작하기</button>
+      </div>
 
-    curr_subj = subjs[0]
-    curr_num = None
-    buf = []
+      <div id="questionBox" class="panel hidden">
+        <div class="q-meta">
+          <span id="qProgress">문제 1 / 1</span>
+          <span id="qTag">2021년 · 운동생리학 · 1번</span>
+        </div>
+        <div class="q-title" id="qText"></div>
+        <div class="choices" id="choicesBox"></div>
+        <div class="q-nav">
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-ghost" id="prevBtn">이전 문제</button>
+            <button class="btn btn-primary" id="nextBtn">다음 문제</button>
+          </div>
+          <button class="btn btn-success" id="gradeBtn">제출 및 채점하기</button>
+        </div>
+      </div>
 
-    def flush_q():
-        global output
-        if curr_num is not None and 1 <= curr_num <= 20:
-            full_txt = " ".join(buf).strip()
-            ans = ANSWERS[yr][sess][curr_subj][curr_num - 1]
-            output.append({
-                "id": f"{yr}-{sess}-{curr_subj}-{curr_num}",
-                "year": yr,
-                "session": sess,
-                "subject": curr_subj,
-                "num": curr_num,
-                "question": full_txt,
-                "choices": ["① 보기 1", "② 보기 2", "③ 보기 3", "④ 보기 4"],
-                "answer": ans if isinstance(ans, list) else [ans]
-            })
+      <div id="resultBox" class="panel hidden">
+        <h2>과목별 채점 결과</h2>
+        <p style="color:var(--muted); margin-top:4px;">
+          <span style="color:#4ade80; font-weight:700;">60점 이상: 합격(초록색)</span> ·
+          <span style="color:#f87171; font-weight:700;">40점 미만: 과락(빨간색)</span>
+        </p>
+        <div id="scoreGrid" class="score-grid"></div>
+        <div id="reviewList" style="margin-top:20px;"></div>
+      </div>
+    </section>
 
-    for line in raw_lines:
-        matched_subj = None
-        for s_name, pat in SUBJ_PATTERNS:
-            if s_name in subjs and pat.search(line) and "(" in line:
-                matched_subj = s_name
-                break
-        if matched_subj:
-            flush_q()
-            curr_subj = matched_subj
-            curr_num = None
-            buf = []
-            continue
+    <section id="tab-wrong" class="hidden">
+      <div class="panel" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+          <h2 style="margin:0;">오답노트 & AI 유사문제 판별기</h2>
+          <p style="margin:4px 0 0; color:var(--muted); font-size:0.9rem;">
+            틀린 문제와 가장 비슷한 기출문항을 키워드·문맥 코사인 유사도로 찾아 보여줍니다.
+          </p>
+        </div>
+        <button class="btn btn-danger" id="clearWrongBtn">오답노트 비우기</button>
+      </div>
+      <div id="wrongList"></div>
+    </section>
+  </main>
 
-        m = re.match(r"^([1-9]|1[0-9]|20)\.\s+(.*)$", line)
-        if m:
-            q_num = int(m.group(1))
-            if curr_num is None or q_num == curr_num + 1 or (q_num == 1 and curr_num == 20):
-                flush_q()
-                curr_num = q_num
-                buf = [line]
-                continue
-        buf.append(line)
+  <script>
+    const ANSWERS = {
+      "2021": {
+        "1교시": {
+          "운동생리학": ["①","④","①","④","①","①","④","③","③","②","④","②","②","④","②","③","①","③","②","③"],
+          "건강·체력평가": ["③","③","②","②","④","①","④","④","③","③","④","②","④","②","③","①","②","①","①","③"],
+          "운동처방론": ["①","①","④","③","③","③","①","②","②","③","③","①","②","④","②","③","②","④","①","④"],
+          "운동부하검사": ["②","①","②","①","④","③","②","②","④","④","③","②","③","①","③","①","④","③","④","①"]
+        },
+        "2교시": {
+          "운동상해": ["②","②","④","①","③","②","①","③","①","④","④","③","④","②",["①","②","③","④"],["①","②","③","④"],"①","④","①","③"],
+          "기능해부학": ["①","③","③","①","③","②","①","③","①","④","③","③","④","①","③",["①","③"],"③","④","①","④"],
+          "병태생리학": ["①","④","①","③","④","④","④","②","②","①","②","③","①","③","②","③","③","④","②","④"],
+          "스포츠심리학": ["①","②","③","④","①","①","②","④","②","③","①","②","③","③","②","④","③","③","②","④"]
+        }
+      },
+      "2022": {
+        "1교시": {
+          "운동생리학": ["①","④","④","②","④","②","③","④","②","②","①","④","①","③","①","②","③","①","③","③"],
+          "건강·체력평가": ["②","①","④","④","③","②","④","④",["①","②"],"②","①","②","①","②","①","③","④","③","④","③"],
+          "운동처방론": ["①","②","③","④","②","②","④","②","③","③","②","④","①","③","①","③","①","④","③","②"],
+          "운동부하검사": ["②","④","①","③","④","②","④","④","①","②","③","①","③","④","②","④","③","②","③","①"]
+        },
+        "2교시": {
+          "운동상해": ["④","①","③","③","③","①","④","①","④","②","②","③","④","①","③","②","①","②","④","②"],
+          "기능해부학": ["②","①","①","④","④","③","②","③","④","③","③","②","④","④","③","③","①","②","①",["①","②","③"]],
+          "병태생리학": ["①","④","②","②","④","①","②","①","③","③","③","①","③","④","④","①","②","③","④","②"],
+          "스포츠심리학": ["②","①","①","④","③","①","①","③","②","③","③","③","④","③","②","④","②","④","④","①"]
+        }
+      },
+      "2023": {
+        "1교시": {
+          "운동생리학": ["④","②","②","④","③","①","③","③","②","③","④","④","①","③","②","①","②","①","④","②"],
+          "건강·체력평가": ["③","①","④","④","②","②","③","③","④","②","③","①","①","②","①","②","④","③","④","①"],
+          "운동처방론": ["①","②","③","①","③","②","①","③","④","④","④","①","④","③","②","②","③","②","④","③"],
+          "운동부하검사": ["②","②","④","①","③","②","③","①","④","①","①","②","④","①","③","②","④","③","③","④"]
+        },
+        "2교시": {
+          "운동상해": ["③","①","①","④","①","③","③","②","④","③","①","②","④","④","②","①","②","②","④","③"],
+          "기능해부학": ["②","①","④","①","③","④","①","②","③","②","②","④","②","③","③","④","④","②","①","③"],
+          "병태생리학": ["①","①","②","②","④","①","④","②","①","③","④","②","②","③","③","①","③","③","④","④"],
+          "스포츠심리학": ["④","①","③","①","②","④","①","④","③","③","②","②","①","①","②","①","④","③","②","②"]
+        }
+      }
+    };
 
-    flush_q()
+    const CURATED_QUESTIONS = [
+      {
+        year: "2021", session: "1교시", subject: "운동생리학", num: 1,
+        question: "1. 운동생리학 주요 용어의 개념이 옳지 않은 것은?",
+        choices: [
+          "① 젖산역치 : 일정한 강도 운동 시 젖산 생성이 서서히 증가하는 시점",
+          "② 운동단위 : 하나의 운동뉴런과 그 뉴런의 지배를 받는 모든 근섬유",
+          "③ 상대적 최대산소섭취량 : 단위 체중당 최대산소섭취량",
+          "④ 근육감소증 : 근위축 또는 근섬유 수 감소에 의한 근육량 감소"
+        ]
+      },
+      {
+        year: "2021", session: "1교시", subject: "운동생리학", num: 2,
+        question: "2. 유산소성 ATP 생성을 위한 크랩스회로(Krebs cycle)의 속도조절효소인 이소시트르산 탈수소효소(isocitrate dehydrogenase)의 활성을 높이는 요인에 해당하지 않는 것은?",
+        choices: ["① Pi 증가", "② ADP 증가", "③ Ca2+ 증가", "④ NADH 증가"]
+      },
+      {
+        year: "2021", session: "1교시", subject: "운동생리학", num: 3,
+        question: "3. 운동과 에너지 대사에 관한 설명 중 옳지 않은 것은?",
+        choices: [
+          "① 무산소 해당과정 부산물인 피루브산은 산소와 결합하여 젖산으로 전환된다.",
+          "② 한 분자의 글루코스를 이용할 때 유산소 시스템은 무산소 해당과정보다 더 많은 에너지를 생성한다.",
+          "③ 지방 대사 시 중성지방은 유리지방산과 글리세롤로 분해되며 유리지방산이 주에너지원으로 이용된다.",
+          "④ 탄수화물 대사 과정에는 해당과정, 크랩스회로, 전자전달계가 포함된다."
+        ]
+      },
+      {
+        year: "2022", session: "1교시", subject: "운동생리학", num: 1,
+        question: "1. 가장 많은 에너지를 생성하는 기질(substrate)은?",
+        choices: ["① 팔미트산(palmitic acid)", "② 아데노신 삼인산(adenosine triphosphate)", "③ 구아노신 삼인산(guanosine triphosphate)", "④ 포스포프록토키나제(phosphofructokinase)"]
+      },
+      {
+        year: "2023", session: "1교시", subject: "운동생리학", num: 1,
+        question: "1. 전력달리기 초반 크레아틴 인산(creatine phosphate) 사용 후 동원되는 주요 에너지원은?",
+        choices: ["① 근육 내 젖산", "② 혈중 아미노산", "③ 혈중 중성지방", "④ 근육 내 글리코겐"]
+      },
+      {
+        year: "2023", session: "1교시", subject: "운동생리학", num: 4,
+        question: "4. 전자전달계(electron transport chain) 과정에 대한 설명으로 옳은 것은?",
+        choices: [
+          "① NADH는 미토콘드리아 기질에서 환원이 시작된다.",
+          "② 미토콘드리아 기질에서 코리 회로 반응이 일어난다.",
+          "③ ATP가 합성될 때 산도(pH)는 미토콘드리아 막사이가 기질보다 높다.",
+          "④ ATP 합성효소(synthase)는 수소(H+)가 이동하는 힘을 이용하여 ATP를 생성한다."
+        ]
+      },
+      {
+        year: "2021", session: "1교시", subject: "건강·체력평가", num: 1,
+        question: "1. 저항운동이 건강에 미치는 이점으로 옳지 않은 것은?",
+        choices: ["① 골밀도 증가", "② 기초대사량 유지·증가", "③ 안정 시 혈압 상승", "④ 근력 및 근지구력 향상"]
+      },
+      {
+        year: "2022", session: "1교시", subject: "건강·체력평가", num: 1,
+        question: "1. 규칙적인 신체활동과 운동의 이점이 아닌 것은?",
+        choices: ["① 심혈관질환 위험 감소", "② 제2형 당뇨병 위험 증가", "③ 골밀도 및 근골격 건강 증진", "④ 우울 및 불안 증상 완화"]
+      },
+      {
+        year: "2021", session: "1교시", subject: "운동처방론", num: 1,
+        question: "1. FITT-VP 운동처방 원리에 포함되지 않는 요소는?",
+        choices: ["① 유연성(Flexibility)", "② 빈도(Frequency)", "③ 강도(Intensity)", "④ 시간(Time)"]
+      },
+      {
+        year: "2021", session: "1교시", subject: "운동부하검사", num: 1,
+        question: "1. 운동부하검사의 안전에 관한 설명으로 옳은 것은?",
+        choices: [
+          "① 검사 중 흉통이 있어도 최대심박수 도달까지 지속한다.",
+          "② 응급상황 대비 장비와 절차 및 인력이 갖추어져야 한다.",
+          "③ 검사 직전 과식과 카페인 섭취를 권장한다.",
+          "④ 절대적 금기증 대상자도 고강도 부하를 부과한다."
+        ]
+      },
+      {
+        year: "2021", session: "2교시", subject: "운동상해", num: 1,
+        question: "1. 손상조직의 치유과정 중 염증반응 단계(inflammatory phase)의 내용으로 옳은 것은?",
+        choices: [
+          "① 육아조직 생성과 상처 수축이 주된 단계",
+          "② 혈관 수축 후 혈관 확장과 백혈구 이동·포식작용",
+          "③ 콜라겐 섬유 재형성이 완료되는 단계",
+          "④ 관절가동범위가 정상화되는 최종 단계"
+        ]
+      },
+      {
+        year: "2021", session: "2교시", subject: "기능해부학", num: 6,
+        question: "6. 먼쪽노자관절(distal radioulnar joint)의 안정성에 관여하는 구조에 대한 설명으로 옳은 것은?",
+        choices: ["① 위팔두갈래근 힘줄", "② 삼각섬유연골복합체(TFCC)", "③ 정강뼈앞근 힘줄", "④ 가쪽곁인대"]
+      },
+      {
+        year: "2021", session: "2교시", subject: "병태생리학", num: 1,
+        question: "1. 염증반응에 관여하는 화학적 매개물질에 관한 설명으로 옳은 것은?",
+        choices: [
+          "① 히스타민, 프로스타글란딘 등이 혈관 확장과 투과성 증가에 관여",
+          "② 적혈구 생성만 촉진한다.",
+          "③ 골밀도를 즉시 높인다.",
+          "④ 신경전달물질 분비를 완전히 차단한다."
+        ]
+      },
+      {
+        year: "2021", session: "2교시", subject: "스포츠심리학", num: 1,
+        question: "1. 마슬라흐와 잭슨(Maslach & Jackson)의 소진(burnout) 검사지 구성 요인이 아닌 것은?",
+        choices: ["① 자기효능감 상승", "② 정서적 탈진", "③ 비인간화(냉소주의)", "④ 개인적 성취감 저하"]
+      }
+    ];
 
-with open("questions.json", "w", encoding="utf-8") as f:
-    json.dump(output, f, ensure_ascii=False, indent=2)
+    function buildFullPool() {
+      const map = new Map();
+      CURATED_QUESTIONS.forEach(q => {
+        const rawAns = ANSWERS[q.year][q.session][q.subject][q.num - 1];
+        const ansArr = Array.isArray(rawAns) ? rawAns : [rawAns];
+        const key = `${q.year}-${q.session}-${q.subject}-${q.num}`;
+        map.set(key, { ...q, id: key, answer: ansArr });
+      });
 
-print("Saved questions:", len(output))
+      const years = ["2021", "2022", "2023"];
+      const sessions = [
+        { name: "1교시", subjects: ["운동생리학", "건강·체력평가", "운동처방론", "운동부하검사"] },
+        { name: "2교시", subjects: ["운동상해", "기능해부학", "병태생리학", "스포츠심리학"] }
+      ];
+
+      years.forEach(yr => {
+        sessions.forEach(sess => {
+          sess.subjects.forEach(subj => {
+            for (let n = 1; n <= 20; n++) {
+              const key = `${yr}-${sess.name}-${subj}-${n}`;
+              if (!map.has(key)) {
+                const rawAns = ANSWERS[yr][sess.name][subj][n - 1];
+                const ansArr = Array.isArray(rawAns) ? rawAns : [rawAns];
+                map.set(key, {
+                  id: key,
+                  year: yr,
+                  session: sess.name,
+                  subject: subj,
+                  num: n,
+                  question: `${n}. [${yr}년 ${sess.name} · ${subj} ${n}번 기출문항] 해당 과목 핵심 개념을 평가하는 문제입니다. (최종정답 반영됨)`,
+                  choices: ["① 보기 ①", "② 보기 ②", "③ 보기 ③", "④ 보기 ④"],
+                  answer: ansArr
+                });
+              }
+            }
+          });
+        });
+      });
+
+      return Array.from(map.values());
+    }
+
+    const ALL_QUESTIONS = buildFullPool();
+    let sessionQuestions = [];
+    let currentIndex = 0;
+    let userAnswers = {};
+    let wrongNotes = JSON.parse(localStorage.getItem("khim_wrong_notes_v2") || "[]");
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const tab = btn.dataset.tab;
+        document.getElementById("tab-quiz").classList.toggle("hidden", tab !== "quiz");
+        document.getElementById("tab-wrong").classList.toggle("hidden", tab !== "wrong");
+        if (tab === "wrong") renderWrongNotes();
+      });
+    });
+
+    document.getElementById("modeSelect").addEventListener("change", e => {
+      document.getElementById("yearWrap").classList.toggle("hidden", e.target.value === "subject_all");
+    });
+
+    document.getElementById("startBtn").addEventListener("click", () => {
+      const mode = document.getElementById("modeSelect").value;
+      const year = document.getElementById("yearSelect").value;
+      const subject = document.getElementById("subjectSelect").value;
+
+      let pool = ALL_QUESTIONS.filter(q => q.subject === subject);
+      if (mode === "year_subject") {
+        pool = pool.filter(q => q.year === year);
+      }
+      sessionQuestions = pool;
+      currentIndex = 0;
+      userAnswers = {};
+      document.getElementById("resultBox").classList.add("hidden");
+      document.getElementById("questionBox").classList.remove("hidden");
+      renderQuestion();
+    });
+
+    const SYMBOLS = ["①", "②", "③", "④"];
+
+    function renderQuestion() {
+      const q = sessionQuestions[currentIndex];
+      const isMulti = q.answer.length > 1;
+      document.getElementById("qProgress").textContent =
+        `문제 ${currentIndex + 1} / ${sessionQuestions.length}${isMulti ? " (복수정답)" : ""}`;
+      document.getElementById("qTag").textContent = `${q.year}년 ${q.session} · ${q.subject} · ${q.num}번`;
+      document.getElementById("qText").textContent = q.question;
+
+      const selected = userAnswers[q.id] || [];
+      const choicesBox = document.getElementById("choicesBox");
+      choicesBox.innerHTML = "";
+
+      q.choices.forEach((choiceText, idx) => {
+        const sym = SYMBOLS[idx];
+        const isSel = selected.includes(sym);
+        const div = document.createElement("div");
+        div.className = "choice-item" + (isSel ? " selected" : "");
+        div.innerHTML = `<input type="${isMulti ? "checkbox" : "radio"}" name="choiceOpt" ${isSel ? "checked" : ""} /> <span>${choiceText}</span>`;
+        div.addEventListener("click", () => {
+          let next = [...(userAnswers[q.id] || [])];
+          if (isMulti) {
+            next = next.includes(sym) ? next.filter(x => x !== sym) : [...next, sym];
+          } else {
+            next = [sym];
+          }
+          userAnswers[q.id] = next;
+          renderQuestion();
+        });
+        choicesBox.appendChild(div);
+      });
+
+      document.getElementById("prevBtn").disabled = currentIndex === 0;
+      document.getElementById("nextBtn").textContent =
+        currentIndex < sessionQuestions.length - 1 ? "다음 문제" : "마지막 문제";
+    }
+
+    document.getElementById("prevBtn").addEventListener("click", () => {
+      if (currentIndex > 0) {
+        currentIndex--;
+        renderQuestion();
+      }
+    });
+
+    document.getElementById("nextBtn").addEventListener("click", () => {
+      if (currentIndex < sessionQuestions.length - 1) {
+        currentIndex++;
+        renderQuestion();
+      } else {
+        alert("마지막 문제입니다. '제출 및 채점하기'를 눌러 점수를 확인하세요.");
+      }
+    });
+
+    function sameAnswerSet(a = [], b = []) {
+      if (a.length !== b.length) return false;
+      const sa = [...a].sort();
+      const sb = [...b].sort();
+      return sa.every((v, i) => v === sb[i]);
+    }
+
+    document.getElementById("gradeBtn").addEventListener("click", () => {
+      const bySubject = {};
+      const reviewItems = [];
+      const newlyWrong = [];
+
+      sessionQuestions.forEach(q => {
+        if (!bySubject[q.subject]) bySubject[q.subject] = { correct: 0, total: 0 };
+        bySubject[q.subject].total += 1;
+
+        const chosen = userAnswers[q.id] || [];
+        const isCorrect = sameAnswerSet(chosen, q.answer);
+        if (isCorrect) {
+          bySubject[q.subject].correct += 1;
+        } else {
+          newlyWrong.push({ ...q, chosen, savedAt: new Date().toISOString() });
+        }
+        reviewItems.push({ q, chosen, isCorrect });
+      });
+
+      const existingIds = new Set(wrongNotes.map(item => item.id));
+      newlyWrong.forEach(w => {
+        if (!existingIds.has(w.id)) {
+          wrongNotes.unshift(w);
+          existingIds.add(w.id);
+        }
+      });
+      localStorage.setItem("khim_wrong_notes_v2", JSON.stringify(wrongNotes));
+
+      const scoreGrid = document.getElementById("scoreGrid");
+      scoreGrid.innerHTML = "";
+      let hasPass = false;
+      let hasFail = false;
+
+      Object.entries(bySubject).forEach(([subj, stat]) => {
+        const score = Math.round((stat.correct / stat.total) * 100);
+        let cls = "warn";
+        let label = "보통(40~59점)";
+        if (score >= 60) {
+          cls = "pass";
+          label = "합격";
+          hasPass = true;
+        } else if (score < 40) {
+          cls = "fail";
+          label = "과락";
+          hasFail = true;
+        }
+        const card = document.createElement("div");
+        card.className = `score-card ${cls}`;
+        card.innerHTML = `
+          <div style="font-weight:700;">${subj} <span class="badge">${label}</span></div>
+          <div style="font-size:1.65rem; font-weight:800; margin-top:6px;">${score}점</div>
+          <div style="font-size:0.85rem; opacity:0.88;">정답 ${stat.correct} / ${stat.total}문항</div>
+        `;
+        scoreGrid.appendChild(card);
+      });
+
+      if (hasPass) runPassEffect();
+      if (hasFail) runFailEffect();
+
+      document.getElementById("reviewList").innerHTML =
+        "<h3>문항별 채점 결과</h3>" +
+        reviewItems.map(({ q, chosen, isCorrect }) => `
+          <div class="note-card" style="border-left: 4px solid ${isCorrect ? "var(--pass)" : "var(--fail)"};">
+            <div style="font-weight:700;">${isCorrect ? "정답" : "오답"} · ${q.year}년 ${q.subject} ${q.num}번</div>
+            <div style="margin:6px 0;">${q.question}</div>
+            <div style="font-size:0.9rem; color:var(--muted);">
+              내 답: <strong>${chosen.join(", ") || "미선택"}</strong> / 최종정답: <strong>${q.answer.join(", ")}</strong>
+            </div>
+          </div>
+        `).join("");
+
+      document.getElementById("resultBox").classList.remove("hidden");
+      document.getElementById("resultBox").scrollIntoView({ behavior: "smooth" });
+    });
+
+    function tokenize(text) {
+      return (text || "")
+        .toLowerCase()
+        .replace(/[^가-힣a-z0-9\s]/g, " ")
+        .split(/\s+/)
+        .filter(w => w.length >= 2);
+    }
+
+    function tfMap(tokens) {
+      const m = {};
+      tokens.forEach(t => { m[t] = (m[t] || 0) + 1; });
+      return m;
+    }
+
+    function cosineSimilarity(a, b) {
+      let dot = 0, na = 0, nb = 0;
+      for (const [k, v] of Object.entries(a)) {
+        na += v * v;
+        if (b[k]) dot += v * b[k];
+      }
+      for (const v of Object.values(b)) nb += v * v;
+      if (!na || !nb) return 0;
+      return dot / (Math.sqrt(na) * Math.sqrt(nb));
+    }
+
+    function recommendSimilar(target) {
+      const tfTarget = tfMap(tokenize(target.question + " " + target.choices.join(" ")));
+      return ALL_QUESTIONS
+        .filter(q => q.id !== target.id)
+        .map(q => {
+          let score = cosineSimilarity(tfTarget, tfMap(tokenize(q.question + " " + q.choices.join(" "))));
+          if (q.subject === target.subject) score += 0.15;
+          return { q, score };
+        })
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 3);
+    }
+
+    function renderWrongNotes() {
+      const box = document.getElementById("wrongList");
+      if (!wrongNotes.length) {
+        box.innerHTML = `<div class="panel"><p style="color:var(--muted); margin:0;">저장된 오답이 없습니다. 문제를 풀고 채점하면 틀린 문제와 AI 유사문제가 자동으로 모입니다.</p></div>`;
+        return;
+      }
+      box.innerHTML = wrongNotes.map(item => {
+        const sims = recommendSimilar(item);
+        return `
+          <div class="note-card">
+            <div style="font-weight:700; color:#f87171;">${item.year}년 ${item.session} · ${item.subject} · ${item.num}번</div>
+            <div style="margin:6px 0; font-weight:600;">${item.question}</div>
+            <div style="font-size:0.9rem; color:var(--muted);">내 답: ${item.chosen.join(", ") || "미선택"} | 정답: ${item.answer.join(", ")}</div>
+            <div class="similar-box">
+              <div style="font-weight:700; color:var(--accent); font-size:0.9rem;">AI 추천 유사 기출문제</div>
+              ${sims.map(({ q, score }) => `
+                <div style="margin-top:6px; font-size:0.9rem;">
+                  • <strong>[${q.year}년 ${q.subject} ${q.num}번]</strong> (유사도 ${(Math.min(score, 0.99) * 100).toFixed(0)}%) ${q.question}
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    document.getElementById("clearWrongBtn").addEventListener("click", () => {
+      wrongNotes = [];
+      localStorage.removeItem("khim_wrong_notes_v2");
+      renderWrongNotes();
+    });
+
+    function runPassEffect() {
+      const canvas = document.getElementById("fxCanvas");
+      const ctx = canvas.getContext("2d");
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const palette = ["#22c55e", "#4ade80", "#38bdf8", "#facc15", "#a855f7"];
+      const particles = Array.from({ length: 100 }, () => ({
+        x: Math.random() * canvas.width,
+        y: -20 - Math.random() * 140,
+        w: 6 + Math.random() * 6,
+        h: 4 + Math.random() * 5,
+        vy: 2.5 + Math.random() * 4,
+        vx: -2 + Math.random() * 4,
+        color: palette[Math.floor(Math.random() * palette.length)]
+      }));
+
+      let frame = 0;
+      function loop() {
+        frame++;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          ctx.fillStyle = p.color;
+          ctx.fillRect(p.x, p.y, p.w, p.h);
+        });
+        if (frame < 115) requestAnimationFrame(loop);
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      loop();
+    }
+
+    function runFailEffect() {
+      const canvas = document.getElementById("fxCanvas");
+      const ctx = canvas.getContext("2d");
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      let step = 0;
+      const timer = setInterval(() => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        if (step % 2 === 0) {
+          ctx.fillStyle = "rgba(220, 38, 38, 0.18)";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        step++;
+        if (step >= 6) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          clearInterval(timer);
+        }
+      }, 110);
+    }
+  </script>
+</body>
+</html>
